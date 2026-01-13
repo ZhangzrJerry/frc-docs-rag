@@ -1,0 +1,73 @@
+import os
+import re
+from rank_bm25 import BM25Okapi
+import glob
+
+class KeywordRetrieval:
+    def __init__(self, docs_path):
+        self.docs_path = docs_path
+        self.documents = []
+        self.doc_paths = []
+        self.bm25 = None
+        self.tokenized_corpus = []
+
+    def clean_rst(self, text):
+        # Remove RST directives
+        text = re.sub(r'\.\. .*?::.*?\n', '', text)
+        text = re.sub(r':.*?:`.*?`', '', text)
+        # Remove headers
+        text = re.sub(r'={3,}', '', text)
+        text = re.sub(r'-{3,}', '', text)
+        # Remove links
+        text = re.sub(r'`.*? <.*?>`_', '', text)
+        # Remove bold/italic
+        text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)
+        text = re.sub(r'\*(.*?)\*', r'\1', text)
+        return text
+
+    def load_data(self):
+        print(f"Loading data from {self.docs_path}...")
+        files = glob.glob(os.path.join(self.docs_path, "**/*.rst"), recursive=True)
+        print(f"Found {len(files)} files.")
+        
+        for file_path in files:
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                    cleaned_content = self.clean_rst(content)
+                    # Split into chunks (simple paragraph split)
+                    chunks = cleaned_content.split('\n\n')
+                    for chunk in chunks:
+                        if len(chunk.strip()) > 50: # Filter short chunks
+                            self.documents.append({
+                                'content': chunk.strip(),
+                                'source': file_path
+                            })
+            except Exception as e:
+                print(f"Error reading {file_path}: {e}")
+
+        print(f"Loaded {len(self.documents)} chunks.")
+        
+        # Tokenize for BM25
+        self.tokenized_corpus = [doc['content'].lower().split() for doc in self.documents]
+        self.bm25 = BM25Okapi(self.tokenized_corpus)
+        print("BM25 index built.")
+
+    def retrieve(self, query, top_k=3):
+        if not self.bm25:
+            return []
+        
+        tokenized_query = query.lower().split()
+        scores = self.bm25.get_scores(tokenized_query)
+        top_n = self.bm25.get_top_n(tokenized_query, self.documents, n=top_k)
+        return top_n
+
+if __name__ == "__main__":
+    # Test
+    kr = KeywordRetrieval(r"d:\Projects\FRC-QA\knowledge\frc-docs\source\docs")
+    kr.load_data()
+    results = kr.retrieve("What is a motor controller?")
+    for res in results:
+        print("-" * 20)
+        print(res['content'])
+        print(res['source'])
