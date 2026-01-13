@@ -1,0 +1,21 @@
+[submodule "knowledge/frc-docs"]
+	path = knowledge/frc-docs
+	url = https://github.com/wpilibsuite/frc-docs
+[submodule "knowledge/AdvantageScope"]
+	path = knowledge/AdvantageScope
+	url = https://github.com/Mechanical-Advantage/AdvantageScope
+[submodule "knowledge/AdvantageKit"]
+	path = knowledge/AdvantageKit
+	url = https://github.com/Mechanical-Advantage/AdvantageKit
+[submodule "knowledge/Phoenix6-Documentation"]
+	path = knowledge/Phoenix6-Documentation
+	url = https://github.com/CrossTheRoadElec/Phoenix6-Documentation
+[submodule "knowledge/Phoenix5-Documentation"]
+	path = knowledge/Phoenix5-Documentation
+	url = https://github.com/CrossTheRoadElec/Phoenix5-Documentation
+[submodule "knowledge/Choreo"]
+	path = knowledge/Choreo
+	url = https://github.com/SleipnirGroup/Choreo
+[submodule "knowledge/photonvision"]
+	path = knowledge/photonvision
+	url = https://github.com/PhotonVision/photonvision
