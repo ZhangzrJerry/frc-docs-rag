@@ -216,6 +216,8 @@ async def chat_service(user_query: str, session_id: str, history: list = None):
         last_msg_id = None
         last_content_len = 0
 
+        last_source_count = 0
+
         # Use stream_printing_messages to get chunks
         async for chunk, is_last in stream_printing_messages(
             agents=[agent], coroutine_task=agent(msg)
@@ -229,7 +231,23 @@ async def chat_service(user_query: str, session_id: str, history: list = None):
             # Check if this is a tool call (optional: yield status)
             if hasattr(chunk, "tool_calls") and chunk.tool_calls:
                 yield {"type": "status", "content": "Searching documentation..."}
-                # We don't yield tool call content to user usually
+
+            # Check if we have new sources in context (event-agnostic check)
+            current_docs = current_retrieval_context.get()
+            if current_docs:
+                unique_sources = []
+                seen = set()
+                for doc in current_docs:
+                    src = doc.get("source", "Unknown")
+                    if src not in seen:
+                        seen.add(src)
+                        unique_sources.append(doc)
+
+                # If we have more sources than before, yield update
+                if len(unique_sources) > last_source_count:
+                    yield {"type": "sources", "data": unique_sources}
+                    yield {"type": "status", "content": "Analyzing..."}
+                    last_source_count = len(unique_sources)
 
             # Stream content if it's from assistant and not a tool call (usually)
             if chunk.role == "assistant" and chunk.content:

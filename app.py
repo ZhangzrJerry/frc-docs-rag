@@ -139,7 +139,6 @@ st.title("🤖 FRC Q&A Assistant")
 # Display Messages
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
         if "sources" in msg and msg["sources"]:
             with st.expander("📚 Referenced Sources"):
                 for i, src in enumerate(msg["sources"]):
@@ -147,6 +146,7 @@ for msg in st.session_state.messages:
                         f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
                     )
                     st.text(src.get("content", "").strip()[:500] + "...")
+        st.markdown(msg["content"])
 
 # Input
 if prompt := st.chat_input("Ask a question about FRC..."):
@@ -157,8 +157,10 @@ if prompt := st.chat_input("Ask a question about FRC..."):
 
     # Generate response
     with st.chat_message("assistant"):
-        response_placeholder = st.empty()
+        # Placeholders in order: Sources (top), Status (middle/transient), Response (bottom)
+        sources_placeholder = st.empty()
         status_placeholder = st.empty()
+        response_placeholder = st.empty()
 
         try:
             # Helper to run async generator in sync Streamlit
@@ -175,6 +177,18 @@ if prompt := st.chat_input("Ask a question about FRC..."):
                             status_placeholder.status(chunk["content"], state="running")
                         elif chunk.get("type") == "sources":
                             final_sources = chunk["data"]
+                            # Display sources immediately when available
+                            with sources_placeholder.container():
+                                with st.expander(
+                                    "📚 Referenced Sources", expanded=True
+                                ):
+                                    for i, src in enumerate(final_sources):
+                                        st.markdown(
+                                            f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                                        )
+                                        st.text(
+                                            src.get("content", "").strip()[:500] + "..."
+                                        )
                     elif isinstance(chunk, str):
                         full_text += chunk
                         response_placeholder.markdown(full_text + "▌")
@@ -187,13 +201,16 @@ if prompt := st.chat_input("Ask a question about FRC..."):
             response_placeholder.markdown(response_text)
             status_placeholder.empty()
 
+            # Re-render sources in final state (collapsed or same)
+            # We don't need to append them at bottom anymore since they are at top
             if sources:
-                with st.expander("📚 Referenced Sources"):
-                    for i, src in enumerate(sources):
-                        st.markdown(
-                            f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
-                        )
-                        st.text(src.get("content", "").strip()[:500] + "...")
+                with sources_placeholder.container():
+                    with st.expander("📚 Referenced Sources", expanded=False):
+                        for i, src in enumerate(sources):
+                            st.markdown(
+                                f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                            )
+                            st.text(src.get("content", "").strip()[:500] + "...")
 
             # Save to history
             st.session_state.messages.append(
