@@ -160,6 +160,7 @@ async def get_agent(session_id: str, history: list = None):
         "For any technical question (e.g., wiring, programming, rules, CAN, motors), you MUST use the `retrieve_knowledge` tool to search the documentation FIRST. "
         "Even if you know the answer, you MUST verify it with the documentation. "
         "Only answer based on the retrieved information. "
+        "For robot framework selection: Generally, choose `TimedRobot` (Timed-Based) for simple programs, and `CommandBased` framework (Command-Based) for complex programs. "
         "If the user is just chatting (e.g., greetings, insults, nonsense) and NOT asking technical questions, then respond naturally without tools. "
         "If the user is rude, politely de-escalate. "
         "Do NOT output raw JSON format like [{'type': 'text', ...}]. Just output the plain text answer.",

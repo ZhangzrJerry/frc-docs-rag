@@ -178,17 +178,19 @@ if prompt := st.chat_input("Ask a question about FRC..."):
                         elif chunk.get("type") == "sources":
                             final_sources = chunk["data"]
                             # Display sources immediately when available
-                            with sources_placeholder.container():
-                                with st.expander(
-                                    "📚 Referenced Sources", expanded=True
-                                ):
-                                    for i, src in enumerate(final_sources):
-                                        st.markdown(
-                                            f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
-                                        )
-                                        st.text(
-                                            src.get("content", "").strip()[:500] + "..."
-                                        )
+                            if final_sources:
+                                with sources_placeholder.container():
+                                    with st.expander(
+                                        "📚 Referenced Sources", expanded=True
+                                    ):
+                                        for i, src in enumerate(final_sources):
+                                            st.markdown(
+                                                f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                                            )
+                                            st.text(
+                                                src.get("content", "").strip()[:500]
+                                                + "..."
+                                            )
                     elif isinstance(chunk, str):
                         full_text += chunk
                         response_placeholder.markdown(full_text + "▌")
