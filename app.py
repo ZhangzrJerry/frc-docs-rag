@@ -3,7 +3,7 @@ import asyncio
 import os
 import json
 import uuid
-from qa_system.service import chat_service, init_bot
+from qa_system.service import chat_service, init_bot, load_config, reload_model_config
 
 # Config
 HISTORY_DIR = "chat_history"
@@ -12,6 +12,30 @@ os.makedirs(HISTORY_DIR, exist_ok=True)
 st.set_page_config(
     page_title="FRC Q&A Assistant", layout="wide", initial_sidebar_state="expanded"
 )
+
+
+@st.dialog("Model Configuration")
+def config_dialog():
+    config = load_config()
+    with st.form("model_config_form"):
+        base_url = st.text_input("Base URL", value=config.get("base_url", ""))
+        api_key = st.text_input(
+            "API Key", value=config.get("api_key", ""), type="password"
+        )
+        model_name = st.text_input("Model Name", value=config.get("model_name", ""))
+
+        if st.form_submit_button("Save Configuration"):
+            new_config = {
+                "base_url": base_url,
+                "api_key": api_key,
+                "model_name": model_name,
+            }
+            if reload_model_config(new_config):
+                st.success("Saved & Reloaded!")
+                st.rerun()
+            else:
+                st.error("Failed to update.")
+
 
 # Initialize Logic
 try:
@@ -43,6 +67,9 @@ with st.sidebar:
         st.session_state.session_id = str(uuid.uuid4())
         st.session_state.messages = []
         st.rerun()
+
+    if st.button("⚙️ Model Configuration", use_container_width=True):
+        config_dialog()
 
     st.divider()
 

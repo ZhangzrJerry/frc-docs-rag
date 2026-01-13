@@ -100,14 +100,82 @@ def init_bot():
     toolkit.register_tool_function(retrieve_knowledge)
 
     # Init Model
+    config = load_config()
     model = OpenAIChatModel(
-        model_name="qwen2.5-coder-14b-instruct",
-        api_key="EMPTY",
-        client_kwargs={"base_url": "http://127.0.0.1:1234/v1"},
+        model_name=config.get("model_name", "qwen2.5-coder-14b-instruct"),
+        api_key=config.get("api_key", "EMPTY"),
+        client_kwargs={"base_url": config.get("base_url", "http://127.0.0.1:1234/v1")},
         stream=True,  # Enable streaming
     )
 
     _is_initialized = True
+
+
+def load_config():
+    """Load model configuration from json file."""
+    config_path = os.path.join(os.path.dirname(__file__), "model_config.json")
+    default_config = {
+        "model_name": "qwen2.5-coder-14b-instruct",
+        "api_key": "EMPTY",
+        "base_url": "http://127.0.0.1:1234/v1",
+    }
+
+    try:
+        if os.path.exists(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                # Handle list format from original file or dict format
+                if isinstance(data, list) and len(data) > 0:
+                    item = data[0]
+                    return {
+                        "model_name": item.get(
+                            "model_name", default_config["model_name"]
+                        ),
+                        "api_key": item.get("api_key", default_config["api_key"]),
+                        "base_url": item.get("client_args", {}).get(
+                            "base_url", default_config["base_url"]
+                        ),
+                    }
+                elif isinstance(data, dict):
+                    return data
+    except Exception as e:
+        print(f"Error loading config: {e}")
+
+    return default_config
+
+
+def reload_model_config(new_config: dict):
+    """
+    Update model configuration and reset agents.
+    new_config should contain: model_name, api_key, base_url
+    """
+    global model, session_agents
+
+    # Update config file
+    config_path = os.path.join(os.path.dirname(__file__), "model_config.json")
+    try:
+        # Save as single dict for simplicity in this new version
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump(new_config, f, indent=4)
+    except Exception as e:
+        print(f"Error saving config: {e}")
+        return False
+
+    # Re-init model
+    try:
+        model = OpenAIChatModel(
+            model_name=new_config.get("model_name"),
+            api_key=new_config.get("api_key"),
+            client_kwargs={"base_url": new_config.get("base_url")},
+            stream=True,
+        )
+
+        # Clear all session agents to force recreation with new model
+        session_agents.clear()
+        return True
+    except Exception as e:
+        print(f"Error re-initializing model: {e}")
+        return False
 
 
 async def get_agent(session_id: str, history: list = None):
