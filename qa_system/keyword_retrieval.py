@@ -4,6 +4,9 @@ from rank_bm25 import BM25Okapi
 import glob
 
 
+from agentscope.tool import ToolResponse
+
+
 class KeywordRetrieval:
     def __init__(self, docs_path):
         if isinstance(docs_path, str):
@@ -83,12 +86,20 @@ class KeywordRetrieval:
 
     def retrieve(self, query, top_k=3):
         if not self.bm25:
-            return []
+            return ToolResponse(status="error", content="Knowledge base not loaded.")
 
         tokenized_query = query.lower().split()
-        scores = self.bm25.get_scores(tokenized_query)
+        # scores = self.bm25.get_scores(tokenized_query)
         top_n = self.bm25.get_top_n(tokenized_query, self.documents, n=top_k)
-        return top_n
+
+        # Format as string for the model
+        result_text = ""
+        for i, doc in enumerate(top_n):
+            result_text += (
+                f"Source {i+1}: {doc['source']}\nContent: {doc['content']}\n\n"
+            )
+
+        return ToolResponse(status="success", content=result_text, raw=top_n)
 
 
 if __name__ == "__main__":

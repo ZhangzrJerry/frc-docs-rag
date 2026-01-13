@@ -42,6 +42,9 @@ def setup_knowledge():
         kr.load_data()
 
 
+from agentscope.pipeline import stream_printing_messages
+
+
 def retrieve_knowledge(query: str) -> ToolResponse:
     """
     Retrieve knowledge from the FRC documentation based on keywords.
@@ -56,22 +59,17 @@ def retrieve_knowledge(query: str) -> ToolResponse:
         # Check if we have a context to store results
         ctx = current_retrieval_context.get()
 
-        results = kr.retrieve(query)
+        # KeywordRetrieval.retrieve now returns ToolResponse
+        response = kr.retrieve(query)
 
         # Store results in context if available
-        if ctx is not None:
-            ctx.extend(results)
+        if ctx is not None and hasattr(response, "raw"):
+            ctx.extend(response.raw)
 
-        content = "\n\n".join(
-            [f"Source: {res['source']}\nContent: {res['content']}" for res in results]
-        )
-        if not content:
-            content = "No relevant information found."
-
-        return ToolResponse(content=[{"type": "text", "text": content}])
+        return response
     except Exception as e:
         return ToolResponse(
-            content=[{"type": "text", "text": f"Error retrieving knowledge: {str(e)}"}]
+            status="error", content=f"Error retrieving knowledge: {str(e)}"
         )
 
 
@@ -106,6 +104,7 @@ def init_bot():
         model_name="qwen2.5-coder-14b-instruct",
         api_key="EMPTY",
         client_kwargs={"base_url": "http://127.0.0.1:1234/v1"},
+        stream=True,  # Enable streaming
     )
 
     # Init Agent
@@ -128,6 +127,7 @@ def init_bot():
 async def chat_service(user_query: str):
     """
     Process a user query and return the answer and sources.
+    Yields chunks of text and finally a list of sources.
     """
     if not _is_initialized:
         init_bot()
@@ -138,7 +138,42 @@ async def chat_service(user_query: str):
 
     try:
         msg = Msg(name="User", content=user_query, role="user")
-        response = await assistant_agent(msg)
+
+        last_msg_id = None
+        last_content_len = 0
+
+        # Use stream_printing_messages to get chunks
+        async for chunk, is_last in stream_printing_messages(
+            agents=[assistant_agent], coroutine_task=assistant_agent(msg)
+        ):
+
+            # Reset delta tracking if new message starts
+            if chunk.id != last_msg_id:
+                last_msg_id = chunk.id
+                last_content_len = 0
+
+            # Check if this is a tool call (optional: yield status)
+            if hasattr(chunk, "tool_calls") and chunk.tool_calls:
+                yield {"type": "status", "content": "Searching documentation..."}
+                # We don't yield tool call content to user usually
+
+            # Stream content if it's from assistant and not a tool call (usually)
+            if chunk.role == "assistant" and chunk.content:
+                # Extract text content
+                content = chunk.content
+                text = ""
+                if isinstance(content, list):
+                    text = "".join(
+                        [c.get("text", "") for c in content if c.get("type") == "text"]
+                    )
+                else:
+                    text = str(content)
+
+                # Calculate delta
+                if len(text) > last_content_len:
+                    delta = text[last_content_len:]
+                    last_content_len = len(text)
+                    yield delta
 
         # retrieved_docs is populated by the tool call side-effect
         unique_sources = []
@@ -149,19 +184,7 @@ async def chat_service(user_query: str):
                 seen.add(src)
                 unique_sources.append(doc)
 
-        # Fix for AgentScope 1.0 returning list of dicts for OpenAIChatFormatter
-        content = response.content
-        if (
-            isinstance(content, list)
-            and len(content) > 0
-            and isinstance(content[0], dict)
-        ):
-            # Extract text from [{'type': 'text', 'text': '...'}]
-            text_parts = [
-                item.get("text", "") for item in content if item.get("type") == "text"
-            ]
-            content = "".join(text_parts)
+        yield {"type": "sources", "data": unique_sources}
 
-        return content, unique_sources
     finally:
         current_retrieval_context.reset(token)

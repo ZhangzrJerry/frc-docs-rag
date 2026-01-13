@@ -38,18 +38,13 @@ def retrieve_knowledge(query: str) -> ToolResponse:
         ToolResponse: The retrieved documents content.
     """
     try:
-        results = kr.retrieve(query)
-        content = "\n\n".join(
-            [f"Source: {res['source']}\nContent: {res['content']}" for res in results]
-        )
-        if not content:
-            content = "No relevant information found."
-
-        # Use raw dict with type to satisfy formatter
-        return ToolResponse(content=[{"type": "text", "text": content}])
+        # kr.retrieve now returns ToolResponse
+        response = kr.retrieve(query)
+        return response
     except Exception as e:
         return ToolResponse(
-            content=[{"type": "text", "text": f"Error retrieving knowledge: {str(e)}"}]
+            status="error",
+            content=f"Error retrieving knowledge: {str(e)}"
         )
 
 

@@ -95,36 +95,54 @@ if prompt := st.chat_input("Ask a question about FRC..."):
 
     # Generate response
     with st.chat_message("assistant"):
-        with st.spinner("Thinking and searching docs..."):
-            try:
-                # Run async chat service
-                response_text, sources = asyncio.run(chat_service(prompt))
+        response_placeholder = st.empty()
+        status_placeholder = st.empty()
 
-                st.markdown(response_text)
-                if sources:
-                    with st.expander("📚 Referenced Sources"):
-                        for i, src in enumerate(sources):
-                            st.markdown(
-                                f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
-                            )
-                            st.text(src.get("content", "").strip()[:500] + "...")
+        try:
+            # Helper to run async generator in sync Streamlit
+            async def run_chat_stream():
+                full_text = ""
+                final_sources = []
+                async for chunk in chat_service(prompt):
+                    if isinstance(chunk, dict):
+                        if chunk.get("type") == "status":
+                            status_placeholder.status(chunk["content"], state="running")
+                        elif chunk.get("type") == "sources":
+                            final_sources = chunk["data"]
+                    elif isinstance(chunk, str):
+                        full_text += chunk
+                        response_placeholder.markdown(full_text + "▌")
+                return full_text, final_sources
 
-                # Save to history
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": response_text, "sources": sources}
-                )
+            # Run the async stream
+            response_text, sources = asyncio.run(run_chat_stream())
 
-                # Persist to disk
-                st.session_state.chats[st.session_state.session_id] = (
-                    st.session_state.messages
-                )
-                with open(
-                    os.path.join(HISTORY_DIR, f"{st.session_state.session_id}.json"),
-                    "w",
-                    encoding="utf-8",
-                ) as f:
-                    json.dump(
-                        st.session_state.messages, f, ensure_ascii=False, indent=2
-                    )
-            except Exception as e:
-                st.error(f"An error occurred: {e}")
+            # Finalize display
+            response_placeholder.markdown(response_text)
+            status_placeholder.empty()
+
+            if sources:
+                with st.expander("📚 Referenced Sources"):
+                    for i, src in enumerate(sources):
+                        st.markdown(
+                            f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                        )
+                        st.text(src.get("content", "").strip()[:500] + "...")
+
+            # Save to history
+            st.session_state.messages.append(
+                {"role": "assistant", "content": response_text, "sources": sources}
+            )
+
+            # Persist to disk
+            st.session_state.chats[st.session_state.session_id] = (
+                st.session_state.messages
+            )
+            with open(
+                os.path.join(HISTORY_DIR, f"{st.session_state.session_id}.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(st.session_state.messages, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            st.error(f"An error occurred: {e}")
