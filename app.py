@@ -1,4 +1,3 @@
-
 import streamlit as st
 import asyncio
 import os
@@ -10,7 +9,9 @@ from qa_system.service import chat_service, init_bot
 HISTORY_DIR = "chat_history"
 os.makedirs(HISTORY_DIR, exist_ok=True)
 
-st.set_page_config(page_title="FRC Q&A Assistant", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="FRC Q&A Assistant", layout="wide", initial_sidebar_state="expanded"
+)
 
 # Initialize Logic
 try:
@@ -42,25 +43,27 @@ with st.sidebar:
         st.session_state.session_id = str(uuid.uuid4())
         st.session_state.messages = []
         st.rerun()
-    
+
     st.divider()
-    
+
     # Sort chats by ID (timestamp-ish if UUID, but mostly random. Better to track timestamp)
-    # For now, just list them.
+    # Reverse sort to show newest first (assuming UUIDs or filenames correlate roughly with creation time, or just simple reverse)
+    # A better way would be to store metadata. For now, simple reverse list.
     sorted_ids = list(st.session_state.chats.keys())
-    
+    sorted_ids.reverse()
+
     for cid in sorted_ids:
         data = st.session_state.chats[cid]
         if not data:
             continue
-            
+
         # Get title from first user message
         title = "New Chat"
         for m in data:
             if m["role"] == "user":
                 title = m["content"][:25] + "..."
                 break
-        
+
         # Highlight active chat
         type_ = "primary" if cid == st.session_state.session_id else "secondary"
         if st.button(title, key=cid, use_container_width=True, type=type_):
@@ -78,8 +81,10 @@ for msg in st.session_state.messages:
         if "sources" in msg and msg["sources"]:
             with st.expander("📚 Referenced Sources"):
                 for i, src in enumerate(msg["sources"]):
-                    st.markdown(f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**")
-                    st.text(src.get('content', '').strip()[:500] + "...")
+                    st.markdown(
+                        f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                    )
+                    st.text(src.get("content", "").strip()[:500] + "...")
 
 # Input
 if prompt := st.chat_input("Ask a question about FRC..."):
@@ -87,31 +92,39 @@ if prompt := st.chat_input("Ask a question about FRC..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
-    
+
     # Generate response
     with st.chat_message("assistant"):
         with st.spinner("Thinking and searching docs..."):
             try:
                 # Run async chat service
                 response_text, sources = asyncio.run(chat_service(prompt))
-                
+
                 st.markdown(response_text)
                 if sources:
                     with st.expander("📚 Referenced Sources"):
                         for i, src in enumerate(sources):
-                            st.markdown(f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**")
-                            st.text(src.get('content', '').strip()[:500] + "...")
-                
+                            st.markdown(
+                                f"**Source {i+1}: {os.path.basename(src.get('source', 'Unknown'))}**"
+                            )
+                            st.text(src.get("content", "").strip()[:500] + "...")
+
                 # Save to history
-                st.session_state.messages.append({
-                    "role": "assistant", 
-                    "content": response_text,
-                    "sources": sources
-                })
-                
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": response_text, "sources": sources}
+                )
+
                 # Persist to disk
-                st.session_state.chats[st.session_state.session_id] = st.session_state.messages
-                with open(os.path.join(HISTORY_DIR, f"{st.session_state.session_id}.json"), "w", encoding="utf-8") as f:
-                    json.dump(st.session_state.messages, f, ensure_ascii=False, indent=2)
+                st.session_state.chats[st.session_state.session_id] = (
+                    st.session_state.messages
+                )
+                with open(
+                    os.path.join(HISTORY_DIR, f"{st.session_state.session_id}.json"),
+                    "w",
+                    encoding="utf-8",
+                ) as f:
+                    json.dump(
+                        st.session_state.messages, f, ensure_ascii=False, indent=2
+                    )
             except Exception as e:
                 st.error(f"An error occurred: {e}")

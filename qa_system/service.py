@@ -26,9 +26,18 @@ current_retrieval_context = ContextVar("current_retrieval_context", default=None
 
 def setup_knowledge():
     global kr
-    DOCS_PATH = r"d:\Projects\FRC-QA\knowledge\frc-docs\source\docs"
+    base_knowledge_path = r"d:\Projects\FRC-QA\knowledge"
+    docs_paths = [
+        os.path.join(base_knowledge_path, r"frc-docs\source\docs"),
+        os.path.join(base_knowledge_path, r"AdvantageKit\docs\docs"),
+        os.path.join(base_knowledge_path, r"AdvantageScope\docs\docs"),
+        os.path.join(base_knowledge_path, r"Choreo\docs"),
+        os.path.join(base_knowledge_path, r"Phoenix5-Documentation\source"),
+        os.path.join(base_knowledge_path, r"Phoenix6-Documentation\source\docs"),
+        os.path.join(base_knowledge_path, r"photonvision\docs\source\docs"),
+    ]
     if kr is None:
-        kr = KeywordRetrieval(DOCS_PATH)
+        kr = KeywordRetrieval(docs_paths)
     if not kr.documents:
         kr.load_data()
 
@@ -105,7 +114,10 @@ def init_bot():
         sys_prompt="You are a helpful assistant for FRC (First Robotics Competition). "
         "When a user asks a question, you MUST use the `retrieve_knowledge` tool to find information from the documentation. "
         "Read the retrieved content carefully and answer the user's question based on it. "
-        "If the retrieved content is not relevant, say so.",
+        "If the retrieved content is not relevant, OR if the user is just chatting (e.g., greetings, insults, nonsense), "
+        "you should respond naturally and politely without quoting documents. "
+        "If the user is rude, politely de-escalate. "
+        "Do NOT output raw JSON format like [{'type': 'text', ...}]. Just output the plain text answer.",
         model=model,
         formatter=OpenAIChatFormatter(),
         toolkit=toolkit,
@@ -137,6 +149,19 @@ async def chat_service(user_query: str):
                 seen.add(src)
                 unique_sources.append(doc)
 
-        return response.content, unique_sources
+        # Fix for AgentScope 1.0 returning list of dicts for OpenAIChatFormatter
+        content = response.content
+        if (
+            isinstance(content, list)
+            and len(content) > 0
+            and isinstance(content[0], dict)
+        ):
+            # Extract text from [{'type': 'text', 'text': '...'}]
+            text_parts = [
+                item.get("text", "") for item in content if item.get("type") == "text"
+            ]
+            content = "".join(text_parts)
+
+        return content, unique_sources
     finally:
         current_retrieval_context.reset(token)
