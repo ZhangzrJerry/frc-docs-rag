@@ -4,10 +4,10 @@ import os
 import json
 import uuid
 from qa_system.service import chat_service, init_bot, load_config, reload_model_config
+from streamlit_local_storage import LocalStorage
 
-# Config
-HISTORY_DIR = "chat_history"
-os.makedirs(HISTORY_DIR, exist_ok=True)
+# Initialize LocalStorage
+localS = LocalStorage()
 
 st.set_page_config(
     page_title="FRC Q&A Assistant", layout="wide", initial_sidebar_state="expanded"
@@ -16,13 +16,28 @@ st.set_page_config(
 
 @st.dialog("Model Configuration")
 def config_dialog():
-    config = load_config()
+    # Try to load from LS, fallback to default
+    ls_config = localS.getItem("model_config")
+    if isinstance(ls_config, str):
+        try:
+            ls_config = json.loads(ls_config)
+        except:
+            ls_config = None
+
+    default_config = load_config()
+
+    # ls_config might be a dict or string depending on library behavior
+    # usually it returns the parsed object if it was stored as JSON
+    current_config = ls_config if ls_config else default_config
+
     with st.form("model_config_form"):
-        base_url = st.text_input("Base URL", value=config.get("base_url", ""))
+        base_url = st.text_input("Base URL", value=current_config.get("base_url", ""))
         api_key = st.text_input(
-            "API Key", value=config.get("api_key", ""), type="password"
+            "API Key", value=current_config.get("api_key", ""), type="password"
         )
-        model_name = st.text_input("Model Name", value=config.get("model_name", ""))
+        model_name = st.text_input(
+            "Model Name", value=current_config.get("model_name", "")
+        )
 
         if st.form_submit_button("Save Configuration"):
             new_config = {
@@ -30,6 +45,10 @@ def config_dialog():
                 "api_key": api_key,
                 "model_name": model_name,
             }
+            # Save to LocalStorage
+            localS.setItem("model_config", new_config)
+
+            # Apply to backend
             if reload_model_config(new_config):
                 st.success("Saved & Reloaded!")
                 st.rerun()
@@ -39,9 +58,23 @@ def config_dialog():
 
 # Initialize Logic
 try:
+    # Try to load config from LS on startup to init bot correctly
+    # Note: localS.getItem might return None on first run, so init_bot uses defaults.
+    # If LS has config, we will catch it in the main loop below and reload.
     init_bot()
 except Exception as e:
     st.error(f"Failed to initialize bot: {e}")
+
+# Check for LS config and apply if not already applied
+ls_config = localS.getItem("model_config")
+if ls_config and "config_loaded" not in st.session_state:
+    if isinstance(ls_config, str):
+        try:
+            ls_config = json.loads(ls_config)
+        except:
+            pass
+    reload_model_config(ls_config)
+    st.session_state.config_loaded = True
 
 # Session State Init
 if "session_id" not in st.session_state:
@@ -50,15 +83,17 @@ if "session_id" not in st.session_state:
 
 if "chats" not in st.session_state:
     st.session_state.chats = {}
-    # Load existing chats
-    for f in os.listdir(HISTORY_DIR):
-        if f.endswith(".json"):
-            try:
-                with open(os.path.join(HISTORY_DIR, f), "r", encoding="utf-8") as file:
-                    data = json.load(file)
-                    st.session_state.chats[f.replace(".json", "")] = data
-            except:
-                pass
+
+# Load chats from LS if not loaded
+ls_chats = localS.getItem("chat_history")
+if ls_chats and "chats_loaded" not in st.session_state:
+    if isinstance(ls_chats, str):
+        try:
+            ls_chats = json.loads(ls_chats)
+        except:
+            ls_chats = {}
+    st.session_state.chats = ls_chats
+    st.session_state.chats_loaded = True
 
 # Sidebar
 with st.sidebar:
@@ -169,11 +204,6 @@ if prompt := st.chat_input("Ask a question about FRC..."):
             st.session_state.chats[st.session_state.session_id] = (
                 st.session_state.messages
             )
-            with open(
-                os.path.join(HISTORY_DIR, f"{st.session_state.session_id}.json"),
-                "w",
-                encoding="utf-8",
-            ) as f:
-                json.dump(st.session_state.messages, f, ensure_ascii=False, indent=2)
+            localS.setItem("chat_history", st.session_state.chats)
         except Exception as e:
             st.error(f"An error occurred: {e}")
