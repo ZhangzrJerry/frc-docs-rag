@@ -1,21 +1,21 @@
 [submodule "knowledge/frc-docs"]
 	path = knowledge/frc-docs
-	url = https://github.com/wpilibsuite/frc-docs
+	url = git@github.com:wpilibsuite/frc-docs.git
 [submodule "knowledge/AdvantageScope"]
 	path = knowledge/AdvantageScope
-	url = https://github.com/Mechanical-Advantage/AdvantageScope
+	url = git@github.com:Mechanical-Advantage/AdvantageScope.git
 [submodule "knowledge/AdvantageKit"]
 	path = knowledge/AdvantageKit
-	url = https://github.com/Mechanical-Advantage/AdvantageKit
+	url = git@github.com:Mechanical-Advantage/AdvantageKit.git
 [submodule "knowledge/Phoenix6-Documentation"]
 	path = knowledge/Phoenix6-Documentation
-	url = https://github.com/CrossTheRoadElec/Phoenix6-Documentation
+	url = git@github.com:CrossTheRoadElec/Phoenix6-Documentation.git
 [submodule "knowledge/Phoenix5-Documentation"]
 	path = knowledge/Phoenix5-Documentation
-	url = https://github.com/CrossTheRoadElec/Phoenix5-Documentation
+	url = git@github.com:CrossTheRoadElec/Phoenix5-Documentation.git
 [submodule "knowledge/Choreo"]
 	path = knowledge/Choreo
-	url = https://github.com/SleipnirGroup/Choreo
+	url = git@github.com:SleipnirGroup/Choreo.git
 [submodule "knowledge/photonvision"]
 	path = knowledge/photonvision
-	url = https://github.com/PhotonVision/photonvision
+	url = git@github.com:PhotonVision/photonvision.git
