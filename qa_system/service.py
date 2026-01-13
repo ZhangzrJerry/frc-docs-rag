@@ -70,9 +70,7 @@ def retrieve_knowledge(query: str) -> ToolResponse:
 
         return response
     except Exception as e:
-        return ToolResponse(
-            status="error", content=f"Error retrieving knowledge: {str(e)}"
-        )
+        return ToolResponse(content=f"Error retrieving knowledge: {str(e)}")
 
 
 def init_bot():

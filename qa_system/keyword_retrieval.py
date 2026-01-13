@@ -99,7 +99,9 @@ class KeywordRetrieval:
                 f"Source {i+1}: {doc['source']}\nContent: {doc['content']}\n\n"
             )
 
-        return ToolResponse(status="success", content=result_text, raw=top_n)
+        resp = ToolResponse(content=result_text)
+        resp.raw = top_n
+        return resp
 
 
 if __name__ == "__main__":
