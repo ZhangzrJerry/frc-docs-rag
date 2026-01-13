@@ -10,9 +10,11 @@ import asyncio
 import json
 
 # Global components
-assistant_agent = None
+session_agents = {}
 kr = None
 _is_initialized = False
+model = None
+toolkit = None
 
 # We use a global list to capture retrieval results for the current turn.
 # Note: In a production multi-user env, this should be context-local.
@@ -74,7 +76,7 @@ def retrieve_knowledge(query: str) -> ToolResponse:
 
 
 def init_bot():
-    global assistant_agent, _is_initialized
+    global model, toolkit, _is_initialized
     if _is_initialized:
         return
 
@@ -107,8 +109,19 @@ def init_bot():
         stream=True,  # Enable streaming
     )
 
-    # Init Agent
-    assistant_agent = ReActAgent(
+    _is_initialized = True
+
+
+async def get_agent(session_id: str, history: list = None):
+    """
+    Get or create an agent for the given session_id.
+    If creating a new agent and history is provided, populate its memory.
+    """
+    if session_id in session_agents:
+        return session_agents[session_id]
+
+    # Create new agent
+    agent = ReActAgent(
         name="Assistant",
         sys_prompt="You are a helpful assistant for FRC (First Robotics Competition). "
         "For any technical question (e.g., wiring, programming, rules, CAN, motors), you MUST use the `retrieve_knowledge` tool to search the documentation FIRST. "
@@ -121,16 +134,44 @@ def init_bot():
         formatter=OpenAIChatFormatter(),
         toolkit=toolkit,
     )
-    _is_initialized = True
+
+    # Restore memory if provided
+    if history:
+        for msg_data in history:
+            role = msg_data.get("role")
+            content = msg_data.get("content")
+            # Skip invalid messages
+            if not role or not content:
+                continue
+
+            name = "User" if role == "user" else "Assistant"
+            # Handle list content (old format) or string
+            if isinstance(content, list):
+                # Flatten if needed, but usually history is string from app.py
+                pass
+
+            # Construct Msg
+            msg = Msg(name=name, content=content, role=role)
+            # Await memory addition (InMemoryMemory.add is async in AgentScope)
+            if asyncio.iscoroutinefunction(agent.memory.add):
+                await agent.memory.add(msg)
+            else:
+                agent.memory.add(msg)
+
+    session_agents[session_id] = agent
+    return agent
 
 
-async def chat_service(user_query: str):
+async def chat_service(user_query: str, session_id: str, history: list = None):
     """
     Process a user query and return the answer and sources.
     Yields chunks of text and finally a list of sources.
     """
     if not _is_initialized:
         init_bot()
+
+    # Get session-specific agent
+    agent = await get_agent(session_id, history)
 
     # Create a new list for this turn's retrieval results
     retrieved_docs = []
@@ -144,7 +185,7 @@ async def chat_service(user_query: str):
 
         # Use stream_printing_messages to get chunks
         async for chunk, is_last in stream_printing_messages(
-            agents=[assistant_agent], coroutine_task=assistant_agent(msg)
+            agents=[agent], coroutine_task=agent(msg)
         ):
 
             # Reset delta tracking if new message starts

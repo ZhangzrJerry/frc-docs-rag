@@ -103,7 +103,11 @@ if prompt := st.chat_input("Ask a question about FRC..."):
             async def run_chat_stream():
                 full_text = ""
                 final_sources = []
-                async for chunk in chat_service(prompt):
+                # Pass session_id and history (excluding current prompt)
+                history = st.session_state.messages[:-1]
+                async for chunk in chat_service(
+                    prompt, st.session_state.session_id, history
+                ):
                     if isinstance(chunk, dict):
                         if chunk.get("type") == "status":
                             status_placeholder.status(chunk["content"], state="running")
