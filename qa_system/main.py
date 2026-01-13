@@ -9,7 +9,9 @@ import os
 import asyncio
 
 # Initialize Knowledge Base
-base_knowledge_path = r"d:\Projects\FRC-QA\knowledge"
+base_knowledge_path = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "knowledge")
+)
 docs_paths = [
     os.path.join(base_knowledge_path, r"frc-docs\source\docs"),
     os.path.join(base_knowledge_path, r"AdvantageKit\docs\docs"),
@@ -17,7 +19,7 @@ docs_paths = [
     os.path.join(base_knowledge_path, r"Choreo\docs"),
     os.path.join(base_knowledge_path, r"Phoenix5-Documentation\source"),
     os.path.join(base_knowledge_path, r"Phoenix6-Documentation\source\docs"),
-    os.path.join(base_knowledge_path, r"photonvision\docs\source\docs")
+    os.path.join(base_knowledge_path, r"photonvision\docs\source\docs"),
 ]
 kr = KeywordRetrieval(docs_paths)
 

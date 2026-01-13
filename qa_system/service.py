@@ -28,7 +28,10 @@ current_retrieval_context = ContextVar("current_retrieval_context", default=None
 
 def setup_knowledge():
     global kr
-    base_knowledge_path = r"d:\Projects\FRC-QA\knowledge"
+    # Use relative path from this file (qa_system/service.py) -> project root -> knowledge
+    base_knowledge_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "knowledge")
+    )
     docs_paths = [
         os.path.join(base_knowledge_path, r"frc-docs\source\docs"),
         os.path.join(base_knowledge_path, r"AdvantageKit\docs\docs"),
