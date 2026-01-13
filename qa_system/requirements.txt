@@ -1,3 +1,4 @@
 agentscope
 rank_bm25
 docutils
+streamlit
